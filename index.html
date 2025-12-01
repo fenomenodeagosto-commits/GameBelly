@@ -1,0 +1,869 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Belly's Adventure</title>
+    <style>
+         :root {
+            --panel: #8b6e57;
+            --accent: #addfa8;
+            --gold: #FFD700
+        }
+        
+        * {
+            box-sizing: border-box
+        }
+        
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            background: linear-gradient(#071021, #03101a);
+            font-family: Arial, Helvetica, sans-serif;
+            color: #7fd8bc
+        }
+        
+        #wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            padding: 16px
+        }
+        
+        #gameWrapper {
+            width: 100%;
+            max-width: 1100px;
+            aspect-ratio: 4 / 3;
+            border: 6px solid var(--accent);
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            background: #a2856d;
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%
+        }
+        /* UI */
+        
+        #hud {
+            position: absolute;
+            left: 12px;
+            top: 12px;
+            z-index: 40;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 2px solid var(--accent);
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            font-weight: 700
+        }
+        
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+        
+        .hud-icon {
+            width: 28px;
+            height: 28px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center
+        }
+        
+        #coinIcon {
+            background-image: url('assets/imagenes/boladeEstambre.png')
+        }
+        
+        #lifeIcon {
+            background-image: url('assets/imagenes/personaje.png')
+        }
+        /* overlays */
+        
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            pointer-events: none
+        }
+        
+        .panel {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 18px;
+            border-radius: 12px;
+            border: 3px solid var(--accent);
+            text-align: center;
+            max-width: 92%
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 12px 22px;
+            margin: 10px 6px;
+            background: linear-gradient(#79bc70, #45b747);
+            color: #111;
+            font-weight: 700;
+            border-radius: 30px;
+            border: 0;
+            cursor: pointer
+        }
+        
+        #mobileControls {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 12px;
+            z-index: 50
+        }
+        
+        .m-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.06);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            border: 2px solid rgba(255, 255, 255, 0.06)
+        }
+        
+        @media (max-width:720px) {
+            #mobileControls {
+                display: flex
+            }
+        }
+        /* small text */
+        
+        small {
+            color: #ddd;
+            display: block;
+            margin-top: 6px;
+            font-size: 13px
+        }
+    </style>
+</head>
+
+<body>
+    <div id="wrap">
+        <div id="gameWrapper" role="application" aria-label="Belly's Adventure">
+            <canvas id="canvas"></canvas>
+
+            <div id="hud" aria-hidden="true" style="display:none">
+                <div class="hud-item">
+                    <div id="coinIcon" class="hud-icon"></div>Bolas: <span id="coinCount">0</span></div>
+                <div class="hud-item">
+                    <div id="lifeIcon" class="hud-icon"></div>Vidas: <span id="lifeCount">3</span></div>
+                <div class="hud-item">Vel: <span id="speedDisplay">1.0</span></div>
+            </div>
+
+            <div id="startOverlay" class="overlay">
+                <div class="panel" role="dialog" aria-modal="true">
+                    <h2>BELLY'S ADVENTURE </h2>
+                    <p>Ayuda a Belly</p>
+                    <p>Recolecta bolas de estambre (10 por objetivo interno) y evita las bolas de pelos.</p>
+                    <div>
+                        <button id="startBtn" class="btn">Comenzar</button>
+                        <button id="instrBtn" class="btn" style="background:#fff;color:#111">Instrucciones</button>
+                    </div>
+                    <small>by. Jaku Company </small>
+                </div>
+            </div>
+
+            <div id="gameOverOverlay" class="overlay" style="display:none;pointer-events:auto">
+                <div class="panel" role="alertdialog" aria-modal="true">
+                    <h2>¡GAME OVER!</h2>
+                    <p id="goText">Belly se ensucio :(.</p>
+                    <div>
+                        <button id="retryBtn" class="btn">Reintentar</button>
+                        <button id="menuBtn" class="btn" style="background:#fff;color:#111">Menú</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="winOverlay" class="overlay" style="display:none;pointer-events:auto">
+                <div class="panel" role="dialog" aria-modal="true">
+                    <h2>¡Objetivo alcanzado!</h2>
+                    <p>¡Has recolectado suficientes bolas de estambre!</p>
+                    <div>
+                        <button id="contBtn" class="btn">Continuar</button>
+                        <button id="menuBtn2" class="btn" style="background:#fff;color:#111">Menú</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="mobileControls" aria-hidden="true" style="display:none">
+                <div class="m-btn" id="mLeft">◀</div>
+                <div class="m-btn" id="mJump">⬆</div>
+                <div class="m-btn" id="mRight">▶</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ---------------------------
+                                                                                                                                                                                                                                                                                                                           Config y rutas (usa solo tus assets)
+                                                                                                                                                                                                                                                                                                                           --------------------------- */
+        const ASSETS = {
+            portada: 'assets/imagenes/PORTADA.jpg',
+            fondo: 'assets/imagenes/fondo2.png',
+            personaje: 'assets/imagenes/personaje.png',
+            salto: 'assets/imagenes/salto.png',
+            villano: 'assets/imagenes/villano.png',
+            bola: 'assets/imagenes/boladeEstambre.png',
+            gameOver: 'assets/imagenes/GAMEOVER .jpg', // usa nombre exacto o renómbralo
+            audio: 'assets/audio/socialpet.mp3'
+        };
+
+        /* ---------------------------
+           DOM
+           --------------------------- */
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const startOverlay = document.getElementById('startOverlay');
+        const startBtn = document.getElementById('startBtn');
+        const instrBtn = document.getElementById('instrBtn');
+
+        const hud = document.getElementById('hud');
+        const coinCountEl = document.getElementById('coinCount');
+        const lifeCountEl = document.getElementById('lifeCount');
+        const speedDisplay = document.getElementById('speedDisplay');
+
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const retryBtn = document.getElementById('retryBtn');
+        const menuBtn = document.getElementById('menuBtn');
+
+        const winOverlay = document.getElementById('winOverlay');
+        const contBtn = document.getElementById('contBtn');
+        const menuBtn2 = document.getElementById('menuBtn2');
+
+        const mobileControls = document.getElementById('mobileControls');
+        const mLeft = document.getElementById('mLeft');
+        const mRight = document.getElementById('mRight');
+        const mJump = document.getElementById('mJump');
+
+        /* ---------------------------
+           Responsive canvas
+           --------------------------- */
+        function resizeCanvas() {
+            const wrapper = document.getElementById('gameWrapper');
+            const rect = wrapper.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        /* ---------------------------
+           Cargar imágenes y audio
+           --------------------------- */
+        let images = {};
+        let audioBG = null;
+        let loaded = 0;
+        let toLoad = Object.keys(ASSETS).length;
+
+        function loadImage(key, src) {
+            return new Promise(res => {
+                const img = new Image();
+                img.src = src;
+                img.onload = () => {
+                    images[key] = img;
+                    loaded++;
+                    res();
+                };
+                img.onerror = () => {
+                    console.warn('No se cargó:', src);
+                    loaded++;
+                    res();
+                };
+            });
+        }
+
+        function loadAudio(src) {
+            return new Promise(res => {
+                const a = new Audio();
+                a.src = src;
+                a.loop = true;
+                a.oncanplaythrough = () => {
+                    audioBG = a;
+                    loaded++;
+                    res();
+                };
+                a.onerror = () => {
+                    console.warn('Audio no cargado:', src);
+                    loaded++;
+                    res();
+                };
+            });
+        }
+
+        async function preload() {
+            await Promise.all([
+                loadImage('portada', ASSETS.portada),
+                loadImage('fondo', ASSETS.fondo),
+                loadImage('personaje', ASSETS.personaje),
+                loadImage('salto', ASSETS.salto),
+                loadImage('villano', ASSETS.villano),
+                loadImage('bola', ASSETS.bola),
+                loadImage('gameOver', ASSETS.gameOver),
+                loadAudio(ASSETS.audio)
+            ]);
+            // activar controles móviles si toca
+            if (navigator.maxTouchPoints || 'ontouchstart' in window) {
+                mobileControls.style.display = 'flex';
+            }
+        }
+        preload();
+
+        /* ---------------------------
+           Juego - estado infinito runner
+           --------------------------- */
+        let state = 'menu'; // menu, playing, gameover
+        let keys = {};
+        let score = 0;
+        let lives = 3;
+
+        /* cámara / desplazamiento */
+        let scroll = 0;
+        let baseSpeed = 2.2; // velocidad de scroll inicial
+        let speedMultiplier = 1.0; // aumenta con el tiempo
+        let distanceTravelled = 0; // para escalar dificultad
+
+        /* jugador fijo en x, mundo se mueve */
+        const player = {
+            x: 120, // posición fija en pantalla X (no cambia con scroll)
+            y: 0,
+            w: 120,
+            h: 200,
+            vy: 0,
+            grounded: false,
+            jumpPower: -27,
+            invincible: false,
+            invTimer: 0,
+            facing: 1
+        };
+
+        /* plataformas generadas (en mundo coords) */
+        let platforms = [];
+
+        /* enemigos generados (world coords) */
+        let enemies = [];
+
+        /* monedas generadas */
+        let coins = [];
+
+        /* semilla de generación */
+        const GEN = {
+            spawnX: 0,
+            minGap: 80,
+            maxGap: 220,
+            minWidth: 80,
+            maxWidth: 220,
+            minY: 220,
+            maxY: 520
+        };
+
+        /* reset juego */
+        function resetAll() {
+            score = 0;
+            lives = 5;
+            scroll = 0;
+            baseSpeed = 3.0;
+            speedMultiplier = 1.;
+            distanceTravelled = 0;
+            platforms = [];
+            enemies = [];
+            coins = [];
+            GEN.spawnX = 0;
+            // primera plataforma suelo larga
+            platforms.push({
+                x: -200,
+                y: canvas.height - 90,
+                w: canvas.width + 1000000,
+                h: 80,
+                type: 'ground'
+            });
+            // generar algunas plataformas iniciales
+            for (let i = 0; i < 6; i++) generateSegment();
+
+            player.y = canvas.height - 90 - player.h;
+            player.vy = 0;
+            player.grounded = true;
+            player.invincible = false;
+            player.invTimer = 0;
+            updateHUD();
+        }
+
+
+        function generateSegment() {
+            const lastX = GEN.spawnX;
+
+            const gap = randInt(GEN.minGap, GEN.maxGap);
+            const platW = randInt(GEN.minWidth, GEN.maxWidth);
+
+            const minY = Math.max(120, GEN.minY - Math.floor(distanceTravelled / 800));
+            const maxY = Math.min(canvas.height - 150, GEN.maxY - Math.floor(distanceTravelled / 1000));
+            const platY = randInt(minY, maxY);
+            const x = lastX + gap;
+            platforms.push({
+                x: x,
+                y: platY,
+                w: platW,
+                h: 14,
+                type: 'platform'
+            });
+
+            if (Math.random() < 0.6) {
+
+                const coinCount = randInt(0, Math.min(3, Math.floor(platW / 60)));
+                for (let i = 0; i < coinCount; i++) {
+                    coins.push({
+                        x: x + 20 + i * 40,
+                        y: platY - 50,
+                        w: 36,
+                        h: 36,
+                        collected: false,
+                        anim: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            if (Math.random() < 0.25) {
+                enemies.push({
+                    x: x + randInt(10, Math.max(10, platW - 50)),
+                    y: platY - (64 - 14),
+                    w: 60,
+                    h: 64,
+                    dir: Math.random() < 0.5 ? -1 : 1,
+                    speed: 0.8 + Math.random() * 1.2,
+                    range: [x, x + platW]
+                });
+            }
+            GEN.spawnX = x + platW;
+        }
+
+
+        function randInt(a, b) {
+            return Math.floor(a + Math.random() * (b - a + 1));
+        }
+
+
+        function updateHUD() {
+            coinCountEl.textContent = score;
+            lifeCountEl.textContent = lives;
+            speedDisplay.textContent = (baseSpeed * speedMultiplier).toFixed(2);
+        }
+
+
+        document.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (state === 'menu' && (e.code === 'Space' || e.code === 'Enter')) startGame();
+            if (e.code === 'KeyR') restart();
+            if (e.code === 'Escape') goMenu();
+        });
+        document.addEventListener('keyup', e => keys[e.code] = false);
+
+
+        mLeft.addEventListener('touchstart', () => keys['ArrowLeft'] = true);
+        mLeft.addEventListener('touchend', () => keys['ArrowLeft'] = false);
+        mRight.addEventListener('touchstart', () => keys['ArrowRight'] = true);
+        mRight.addEventListener('touchend', () => keys['ArrowRight'] = false);
+        mJump.addEventListener('touchstart', () => {
+            if (player.grounded) {
+                player.vy = player.jumpPower;
+                player.grounded = false;
+            }
+        });
+
+
+        startBtn.addEventListener('click', () => startGame());
+        instrBtn.addEventListener('click', () => alert('Controles:\n- El juego corre automáticamente hacia la derecha\n- Usa Espacio o ↑ para saltar\n- En móvil usa el botón ⬆ para saltar\n- R: reiniciar • Esc: menú'));
+        retryBtn.addEventListener('click', () => restart());
+        menuBtn.addEventListener('click', () => goMenu());
+        contBtn.addEventListener('click', () => {
+            winOverlay.style.display = 'none';
+            state = 'playing';
+            if (audioBG) try {
+                audioBG.play()
+            } catch (e) {}
+        });
+        menuBtn2.addEventListener('click', () => goMenu());
+
+
+        function startGame() {
+            if (loaded < toLoad) {
+                alert('Aún se están cargando recursos. Espera un momento.');
+                return;
+            }
+            startOverlay.style.display = 'none';
+            gameOverOverlay.style.display = 'none';
+            winOverlay.style.display = 'none';
+            hud.style.display = 'flex';
+            if (navigator.maxTouchPoints || 'ontouchstart' in window) mobileControls.style.display = 'flex';
+            state = 'playing';
+            if (audioBG) try {
+                audioBG.currentTime = 0;
+                audioBG.play();
+            } catch (e) {}
+            resetAll();
+        }
+
+        function restart() {
+            startGame();
+        }
+
+        function goMenu() {
+            state = 'menu';
+            startOverlay.style.display = 'flex';
+            gameOverOverlay.style.display = 'none';
+            winOverlay.style.display = 'none';
+            hud.style.display = 'none';
+            mobileControls.style.display = 'none';
+            if (audioBG) try {
+                audioBG.pause();
+                audioBG.currentTime = 0;
+            } catch (e) {}
+        }
+
+
+        const GRAVITY = 0.8;
+
+
+        function aabb(a, b) {
+            return a.x < b.x + (b.w || b.width) && a.x + a.w > b.x && a.y < b.y + (b.h || b.height) && a.y + a.h > b.y;
+        }
+
+
+        function update(dt) {
+            if (state !== 'playing') return;
+
+
+            distanceTravelled += (baseSpeed * speedMultiplier) * (dt / 16);
+            if (distanceTravelled % 1200 < 1) speedMultiplier += 0.02;
+
+            const currentSpeed = baseSpeed * speedMultiplier;
+            scroll += currentSpeed * (dt / 16);
+
+            while (GEN.spawnX - scroll < canvas.width + 400) {
+                generateSegment();
+            }
+
+
+            if (keys['ArrowLeft'] || keys['KeyA']) player.x -= 2;
+            if (keys['ArrowRight'] || keys['KeyD']) player.x += 2;
+
+            player.x = Math.max(40, Math.min(canvas.width - 140, player.x));
+
+
+            if ((keys['Space'] || keys['ArrowUp']) && player.grounded) {
+                player.vy = player.jumpPower;
+                player.grounded = false;
+            }
+
+
+            player.vy += GRAVITY;
+            player.y += player.vy;
+
+            player.grounded = false;
+            for (let plat of platforms) {
+                const screenX = plat.x - scroll;
+                if (player.x < screenX + plat.w && player.x + player.w > screenX && player.y + player.h > plat.y && player.y < plat.y + plat.h) {
+
+                    if (player.vy >= 0 && (player.y + player.h - player.vy) <= plat.y + 10) {
+                        player.y = plat.y - player.h;
+                        player.vy = 0;
+                        player.grounded = true;
+                    } else if (player.vy < 0 && (player.y >= plat.y + plat.h - 6)) {
+                        player.y = plat.y + plat.h;
+                        player.vy = 0;
+                    } else {
+
+                        if (player.x < screenX) player.x = screenX - player.w;
+                        else player.x = screenX + plat.w;
+                    }
+                }
+            }
+
+
+            if (player.y > canvas.height + 200) {
+                loseLife();
+            }
+
+
+            for (let c of coins) {
+                if (c.collected) continue;
+                c.anim += 0.08 * (dt / 16);
+
+                const screenCoin = {
+                    x: c.x - scroll,
+                    y: c.y,
+                    w: c.w,
+                    h: c.h
+                };
+                if (aabb({
+                        x: player.x,
+                        y: player.y,
+                        w: player.w,
+                        h: player.h
+                    }, screenCoin)) {
+                    c.collected = true;
+                    score++;
+                    updateHUD();
+
+                    if (score % 50 === 0) {
+
+                        speedMultiplier += 0.08;
+                    }
+                }
+            }
+
+            for (let e of enemies) {
+                e.x += e.dir * e.speed;
+
+                if (e.x < e.range[0]) e.dir = 1;
+                if (e.x + e.w > e.range[1]) e.dir = -1;
+
+                const screenEnemy = {
+                    x: e.x - scroll,
+                    y: e.y,
+                    w: e.w,
+                    h: e.h
+                };
+                if (aabb({
+                        x: player.x,
+                        y: player.y,
+                        w: player.w,
+                        h: player.h
+                    }, screenEnemy)) {
+
+                    if (player.vy > 0 && (player.y + player.h - player.vy) <= e.y + 10) {
+
+                        e.x = -10000;
+                        player.vy = player.jumpPower * 0.6;
+
+                        score += 1;
+                        updateHUD();
+                    } else {
+                        if (!player.invincible) {
+                            loseLife();
+                        }
+                    }
+                }
+            }
+
+
+            platforms = platforms.filter(p => (p.x + p.w) - scroll > -600);
+            enemies = enemies.filter(e => (e.x + e.w) - scroll > -600);
+            coins = coins.filter(c => (c.x + c.w) - scroll > -600);
+
+
+            baseSpeed = Math.min(6.0, baseSpeed + 0.00002 * dt);
+
+
+            if (player.invincible) {
+                player.invTimer--;
+                if (player.invTimer <= 0) {
+                    player.invincible = false;
+                    player.invTimer = 0;
+                }
+            }
+
+            updateHUD();
+        }
+
+
+        function loseLife() {
+            lives--;
+            updateHUD();
+            player.invincible = true;
+            player.invTimer = 90;
+
+            const screenGrounds = platforms.filter(p => p.type === 'ground' || p.h >= 40);
+            if (screenGrounds.length) {
+                const first = screenGrounds[0];
+                player.y = first.y - player.h;
+            } else {
+                player.y = canvas.height - 120 - player.h;
+            }
+            player.vy = 0;
+            if (lives <= 0) {
+                state = 'gameover';
+                gameOverOverlay.style.display = 'flex';
+                hud.style.display = 'none';
+                if (audioBG) try {
+                    audioBG.pause();
+                } catch (e) {}
+            }
+        }
+
+        function render() {
+            // clear
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+
+            if (images.fondo) {
+
+                const par = (scroll * 0.3) % canvas.width;
+                ctx.drawImage(images.fondo, -par, 0, canvas.width, canvas.height);
+                ctx.drawImage(images.fondo, -par + canvas.width, 0, canvas.width, canvas.height);
+            } else {
+                const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                g.addColorStop(0, '#2a6aa3');
+                g.addColorStop(1, '#6ab1e6');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+
+            for (let plat of platforms) {
+                const sx = Math.round(plat.x - scroll);
+                const sy = Math.round(plat.y);
+                const sw = Math.round(plat.w);
+                const sh = plat.h;
+
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(sx, sy, sw, sh);
+                ctx.fillStyle = '#A0522D';
+                for (let i = 0; i < sw; i += 18) ctx.fillRect(sx + i, sy, Math.min(10, sw - i), sh);
+            }
+
+
+            for (let c of coins) {
+                if (c.collected) continue;
+                const sx = c.x - scroll;
+                const sy = c.y + Math.sin(c.anim) * 4;
+                if (images.bola) ctx.drawImage(images.bola, sx, sy, c.w, c.h);
+                else {
+                    ctx.fillStyle = '#FFD700';
+                    ctx.beginPath();
+                    ctx.arc(sx + c.w / 2, sy + c.h / 2, c.w / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+
+            for (let e of enemies) {
+                const sx = e.x - scroll;
+                const sy = e.y;
+                if (images.villano) ctx.drawImage(images.villano, sx, sy, e.w, e.h);
+                else {
+                    ctx.fillStyle = '#c0392b';
+                    ctx.fillRect(sx, sy, e.w, e.h);
+                }
+            }
+
+            ctx.save();
+            if (player.invincible && Math.floor(player.invTimer / 6) % 2 === 0) ctx.globalAlpha = 0.5;
+            const sprite = player.grounded ? images.personaje : images.salto;
+            if (sprite) {
+                ctx.translate(player.x + (player.facing === 1 ? 0 : player.w), player.y);
+                ctx.scale(player.facing, 1);
+                ctx.drawImage(sprite, 0, 0, player.w, player.h);
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+            } else {
+                ctx.fillStyle = '#3498db';
+                ctx.fillRect(player.x, player.y, player.w, player.h);
+            }
+            ctx.restore();
+
+            if (state === 'menu' && images.portada) {
+                ctx.drawImage(images.portada, 0, 0, canvas.width, canvas.height);
+            }
+        }
+
+
+        let lastTs = 0;
+
+        function raf(ts) {
+            if (!lastTs) lastTs = ts;
+            const dt = Math.min(40, ts - lastTs);
+            lastTs = ts;
+
+            if (state === 'playing') {
+                update(dt);
+                render();
+            } else if (state === 'menu') {
+
+                if (images.portada) {
+                    ctx.drawImage(images.portada, 0, 0, canvas.width, canvas.height);
+                } else {
+                    ctx.fillStyle = '#001';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+            } else if (state === 'gameover') {
+                if (images.gameOver) ctx.drawImage(images.gameOver, 0, 0, canvas.width, canvas.height);
+                else {
+                    ctx.fillStyle = '#000';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '36px Arial';
+                    ctx.fillText('GAME OVER', canvas.width / 2 - 120, canvas.height / 2);
+                }
+            }
+
+            requestAnimationFrame(raf);
+        }
+
+
+        function init() {
+            resizeCanvas();
+            resetAll();
+            requestAnimationFrame(raf);
+
+        }
+        init();
+
+
+        window.Belly = {
+            resetAll,
+            startGame,
+            goMenu,
+            images
+        };
+
+
+        function ensureCoinSizes() {
+            for (let c of coins) {
+                c.w = c.w || 36;
+                c.h = c.h || 36;
+            }
+        }
+        setInterval(ensureCoinSizes, 1000);
+
+
+        (function assetsWatcher() {
+            if (loaded >= toLoad) {
+
+            } else {
+                setTimeout(assetsWatcher, 200);
+            }
+        })();
+
+
+        document.addEventListener('touchmove', e => {
+            if (state === 'playing') e.preventDefault();
+        }, {
+            passive: false
+        });
+    </script>
+</body>
+
+</html>
+l
